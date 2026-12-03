@@ -311,6 +311,7 @@ def _card(r, min_edge, extra: str = "") -> str:
 </article>"""
 
 
+from icono_b64 import ICONO_B64
 from odds_fmt import fd
 from ui_css import CSS_TODO as CSS      # un solo sistema de diseno (tokens + componentes); ver ui_css.py y ui/tokens.css
 
@@ -600,7 +601,7 @@ def construir(r: dict, ruta: Path | None = None, extras: dict | None = None) -> 
         CSS_X, JS_X = CSS_X + PY.CSS, JS_X + ("" if usa_web else PY.JS)
     if usa_web:
         body, CSS_X, JS_X = body_web, CSS_X + WEB.CSS, JS_X + WEB.JS
-    doc = f'<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NFL semana {wk}</title><script>document.documentElement.setAttribute("data-theme","dark");try{{if(localStorage.getItem("nflmodelo.tema")==="light")document.documentElement.removeAttribute("data-theme")}}catch(e){{}}</script><style>{CSS}{CSS_X}</style></head><body>{body}{JS_X}</body></html>'
+    doc = f'<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#000000"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="NFL Modelo"><meta name="apple-mobile-web-app-status-bar-style" content="black"><link rel="apple-touch-icon" href="data:image/png;base64,{ICONO_B64}"><link rel="icon" type="image/png" href="data:image/png;base64,{ICONO_B64}"><title>NFL semana {wk}</title><script>document.documentElement.setAttribute("data-theme","dark");try{{if(localStorage.getItem("nflmodelo.tema")==="light")document.documentElement.removeAttribute("data-theme")}}catch(e){{}}</script><style>{CSS}{CSS_X}</style></head><body>{body}{JS_X}</body></html>'
     ruta = ruta or REPORTES / f"reporte_{cur}_semana{wk:02d}.html"
     ruta.write_text(doc, encoding="utf-8")
     return ruta

@@ -172,6 +172,7 @@ def tarjeta_html(js_, c, mercados, nm) -> str:
             '<option value="valor">Solo los posibles valores</option></select></label></div>'
             '<canvas id="tj-cv" width="1080" height="1920" role="img" aria-label="Vista previa de la tarjeta para compartir"></canvas>'
             '<div class="tj-btns"><button type="button" class="chip" id="tj-dl">Descargar imagen (PNG)</button>'
+            '<button type="button" class="chip" id="tj-cp">Copiar resumen (texto)</button>'
             '<button type="button" class="chip" id="tj-sh" hidden>Compartir…</button></div>'
             f'<script type="application/json" id="tj-data">{dj}</script></details>')
 
@@ -399,11 +400,20 @@ function dibujar(){var cv=$('#tj-cv');if(!cv)return;if(!TJ){try{TJ=JSON.parse($(
    g.fillStyle='#F3F6FB';fit(g,'Gana '+j.eq+' · '+j.p+' %',cw-36-(tv?150:0),'800 %px '+SANS,Math.round(rh*.3));g.fillText('Gana '+j.eq+' · '+j.p+' %',x0+18,y0+(rh-10)*.8);
    if(tv){var vt='✔ valor: '+j.vals[0].lab+(j.vals.length>1?' +'+(j.vals.length-1):'');g.textAlign='right';g.fillStyle='#3DDC84';fit(g,vt,cw*.5,'800 %px '+SANS,Math.max(16,Math.round(rh*.19)));g.fillText(vt,x0+cw-18,y0+(rh-10)*.4);g.textAlign='left';}});}
  pie();}
+function textoTj(){if(!TJ){try{TJ=JSON.parse($('#tj-data').textContent);}catch(e){return '';}}
+ var solo=$('#tj-mod').value==='valor',L=['🏈 NFL · Semana '+TJ.semana+' (modelo)',''],v=[];
+ if(!solo){L.push('Elección del modelo:');TJ.juegos.forEach(function(j){L.push('• '+j.a+' @ '+j.h+' → '+j.eq+' '+j.p+' %');});L.push('');}
+ TJ.juegos.forEach(function(j){j.vals.forEach(function(x){v.push('• '+j.a+' @ '+j.h+' · '+x.lab+' @ '+x.cuota+' · ventaja +'+x.edge+' % · '+x.u+' u');});});
+ L.push('Posibles valores (cuotas decimales):');if(v.length)v.forEach(function(t){L.push(t);});else L.push('• Ninguno esta semana.');
+ L.push('','Son probabilidades del modelo, no garantías. No es asesoría financiera.',location.href.split('#')[0].split('?')[0]);return L.join('\n');}
+function copiar(t,ok){function fb(){var a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.cssText='position:fixed;opacity:0;top:0;left:0';document.body.appendChild(a);a.select();var r=false;try{r=document.execCommand('copy');}catch(e){}a.remove();ok(r);}
+ if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){ok(true);},fb);}else fb();}
 function iniTj(){var d=$('#tarjeta');if(!d||d._ini)return;d._ini=1;
  var rd=function(){dibujar();};d.addEventListener('toggle',function(){if(d.open)rd();});$('#tj-fmt').addEventListener('change',rd);$('#tj-mod').addEventListener('change',rd);
  function nombre(){return 'nfl_semana'+(TJ?TJ.semana:'')+'_'+$('#tj-mod').value+'_'+$('#tj-fmt').value+'.png';}
  function blob(cb){$('#tj-cv').toBlob(cb,'image/png');}
  $('#tj-dl').addEventListener('click',function(){dibujar();blob(function(b){var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=nombre();document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);});});
+ $('#tj-cp').addEventListener('click',function(){var t=textoTj();if(!t)return;copiar(t,function(ok){toast(ok?'Resumen copiado. Pégalo en WhatsApp, Telegram o la descripción del video.':'No pude copiar. Mantén presionado el texto para copiarlo.');});});
  var sh=$('#tj-sh');if(sh&&navigator.share&&navigator.canShare){sh.hidden=false;sh.addEventListener('click',function(){dibujar();blob(function(b){var f=new File([b],nombre(),{type:'image/png'});if(navigator.canShare({files:[f]}))navigator.share({files:[f],title:'NFL semana '+(TJ?TJ.semana:'')}).catch(function(){});});});}}
 
 /* ---------- arranque ---------- */
