@@ -14,6 +14,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+from model import implied
 from predict import HIST, veredicto
 
 ROOT = Path(__file__).parent
@@ -113,11 +114,11 @@ def fig_probabilidad(res) -> str:
     fig, ax = plt.subplots(figsize=(6.0, 0.46 * n + 2.4), facecolor="none")
     _style(ax)
     y = np.arange(n)
-    mk, mb = res.p_gana_local_mercado * 100, res.p_gana_local * 100
+    mk, mb = pd.Series(np.where(res.tiene_ml, implied(res.home_moneyline.fillna(-110).values), np.nan), index=res.index) * 100, res.p_gana_local * 100   # lo que exige la cuota del local
     ok = mk.notna()
     ax.hlines(y[ok], np.minimum(mk, mb)[ok], np.maximum(mk, mb)[ok], color=C_MUTED, lw=2, zorder=1)
     ax.axvline(50, color=INK2, lw=1)
-    ax.scatter(mk, y, marker="D", s=55, color=INK2, zorder=3, label="Mercado (cuotas sin comisión)")
+    ax.scatter(mk, y, marker="D", s=55, color=INK2, zorder=3, label="La cuota exige (incluye comisión)")
     ax.scatter(mb, y, marker="o", s=55, color=C_B, edgecolors=SURF, linewidths=1, zorder=4, label="Modelo B")
     ax.set_yticks(y, _labels(res))
     ax.invert_yaxis()
@@ -274,8 +275,10 @@ def _card(r, min_edge, extra: str = "") -> str:
     h, a = r.home_team, r.away_team
     pl = r.p_gana_local * 100
     fav, pf = (h, pl) if pl >= 50 else (a, 100 - pl)
-    mk = r.p_gana_local_mercado * 100
-    mk_txt = f"el mercado, {(mk if pl >= 50 else 100 - mk):.0f}%" if not np.isnan(mk) else "sin cuota de mercado"
+    o_fav = r.home_moneyline if pl >= 50 else r.away_moneyline
+    tiene_c = bool(r.tiene_ml) and pd.notna(o_fav)
+    mk_txt = f"la cuota exige {float(implied(o_fav)) * 100:.0f}%" if tiene_c else "sin cuota de mercado"   # lo que exige la cuota del favorito
+    mk = float(implied(r.home_moneyline)) * 100 if tiene_c and pd.notna(r.home_moneyline) else float('nan')   # marca sobre la barra del local
     marca = f'<i class="tick" style="left:{mk:.1f}%"></i>' if not np.isnan(mk) else ""
     disc = abs(r.pred_mA - r.margen_mercado)
     aviso = (f'<p class="warn">⚠ El modelo A discrepa {disc:.1f} puntos del mercado. Casi siempre es porque el mercado sabe algo '

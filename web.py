@@ -21,6 +21,7 @@ from datetime import datetime, timedelta, timezone
 import pandas as pd
 
 import clima as CL
+from model import implied
 from odds_fmt import fd
 import web_extra as EX
 from barras import barra
@@ -233,9 +234,10 @@ def _card_partido(d: dict, nm, c: dict) -> str:
         pl = x.p_gana_local * 100
         fav, pf = (h, pl) if pl >= 50 else (a, 100 - pl)
         otro = a if fav == h else h
-        mk = x.p_gana_local_mercado * 100
-        mkv = (mk if pl >= 50 else 100 - mk) if pd.notna(mk) else None
-        barra_h = barra(pf, mkv, fav, otro, "Corte del mercado")
+        # Una sola fuente para el «corte»: lo que exige la cuota del favorito (1 / cuota), la misma cifra con la que se calcula la ventaja del pick
+        o_fav = x.home_moneyline if pl >= 50 else x.away_moneyline
+        mkv = float(implied(o_fav)) * 100 if (bool(x.tiene_ml) and pd.notna(o_fav)) else None
+        barra_h = barra(pf, mkv, fav, otro, "La cuota exige")
         nums.append(f'<span>Línea: <b>{_esc(h)} {x.linea_local:+g}</b> · total <b>{x.total_line:g}</b></span>')
     elif g is not None:
         m = g["m"]
@@ -378,8 +380,7 @@ def _eleccion_ml(x, me: float) -> str:
     p = pl if home else 1 - pl
     tiene = bool(x.tiene_ml)
     odds = x.home_moneyline if home else x.away_moneyline
-    pm = x.p_gana_local_mercado
-    pm = (pm if home else 1 - pm) if (tiene and pm == pm) else None
+    pm = float(implied(odds)) if (tiene and pd.notna(odds)) else None   # lo que exige la cuota (misma cifra que en el pick y en la tarjeta del partido)
     cuota = fd(odds) if tiene else "sin cuota"
     if tiene and float(x.ml_edge) >= me:
         lado = str(x.ml_lado).replace(" ML", "")
@@ -389,10 +390,10 @@ def _eleccion_ml(x, me: float) -> str:
         nota = "Esta elección es solo informativa: no hay ventaja contra la cuota, así que no es una apuesta recomendada."
     else:
         nota = "Esta elección es solo informativa: todavía no hay cuota de ganador publicada."
-    mk = (f'<div class="fact"><small>El mercado le da{tip("implicita")}</small><b>{pm * 100:.0f}%</b></div>' if pm is not None else "")
+    mk = (f'<div class="fact"><small>La cuota ({cuota}) exige{tip("implicita")}</small><b>{pm * 100:.0f}%</b></div>' if pm is not None else "")
     return (f'<section class="verdict box" aria-label="Elección del modelo en el ganador">{vchip("neutral", "Elección del modelo · Ganador (moneyline)")}'
             f'<h3>Gana {_esc(eq)} <span class="pk-g">(moneyline)</span></h3>'
-            f'{barra(p * 100, pm * 100 if pm is not None else None, eq, x.away_team if home else x.home_team, "El mercado le da")}'
+            f'{barra(p * 100, pm * 100 if pm is not None else None, eq, x.away_team if home else x.home_team, "La cuota exige")}'
             f'<div class="facts mini3"><div class="fact"><small>Modelo{tip("modelo")}</small><b>{p * 100:.0f}%</b></div>{mk}'
             f'<div class="fact"><small>Cuota</small><b>{cuota}</b></div></div>'
             f'<p class="explain">{nota}</p></section>')
