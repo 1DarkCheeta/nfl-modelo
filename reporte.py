@@ -421,6 +421,7 @@ def construir(r: dict, ruta: Path | None = None, extras: dict | None = None) -> 
             f'resultado {tot["Resultado (unidades)"]:+.2f} unidades (1 unidad = una apuesta fija). Con tan pocas apuestas esto es ruido, no una tendencia.</p>')
 
     ex_html, sec_top, sec_cal, nav_extra, sec_td, sec_casas, sec_eq, sec_elo = {}, "", "", "", "", "", "", ""
+    mejor_prop = {}
     ex_parts, excl = {}, None
     sec_pt, nav_pt, pt_data, pt_partes = "", "", None, {}
     sec_qb, nav_qb, qb_an = "", "", {}
@@ -502,6 +503,11 @@ def construir(r: dict, ruta: Path | None = None, extras: dict | None = None) -> 
                    'frente a la línea «normal» de ese jugador, y solo en los mercados y lados donde el modelo acertó en el historial. '
                    '<b>No son apuestas con ventaja confirmada</b>: no conozco la línea de tu casa de apuestas. Escríbela en la columna «Tu línea» '
                    'y la calculadora te dice la probabilidad y si hay ventaja.</p>' + RE.top_html(extras["top"], extras.get("auto")))
+        try:                               # mejor prop de cada partido (se elige entre las proyecciones ya calculadas; ver mejor_prop.py)
+            import mejor_prop as MP
+            mejor_prop = MP.por_juego(extras["P"], extras["ev"])
+        except Exception as ex:
+            print(f"  [aviso] no pude elegir el mejor prop de cada partido ({ex})")
         sec_cal = RE.calidad_html(extras["ev"], extras.get("cov"))
         nav_extra = ('<a href="#porequipo">Por equipo</a>' if sec_eq else '') + ('<a href="#elo">Elo</a>' if sec_elo else '') + '<a href="#td">Touchdowns</a><a href="#casas">Kalshi</a><a href="#props">Props</a>'
     cards = "".join(_card(x, me, (QB.nota_juego(qb_an, x.game_id) if qb_an else "") + ex_html.get(x.game_id, "")) for _, x in res.iterrows())
@@ -532,7 +538,7 @@ def construir(r: dict, ruta: Path | None = None, extras: dict | None = None) -> 
             "generado_iso": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "resumen": resumen, "importante": importante,
             "graficas": graficas, "ayuda": ayuda, "cred": cred, "hist_html": hist_html, "sec_qb": sec_qb, "sec_mov": sec_mov, "sec_jug": sec_jug, "sec_proy": sec_proy, "mov_juego": mov_juego, "sec_mc": sec_mc, "sec_cal": sec_cal,
             "sec_eq": sec_eq, "sec_elo": sec_elo, "sec_td": sec_td, "sec_casas": sec_casas, "sec_top": sec_top,
-            "ex_parts": ex_parts, "cards_ap": cards_ap})
+            "ex_parts": ex_parts, "cards_ap": cards_ap, "mejor_prop": mejor_prop})
         usa_web = True
     except Exception as ex:
         import os

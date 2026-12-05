@@ -140,6 +140,7 @@ TIPS = {
     "modelo": ("Modelo", "Probabilidad que el modelo B (el de decisión) da a que ocurra esto. Parte de la línea del mercado y la ajusta un poco con ratings y descanso."),
     "implicita": ("Probabilidad que exige la cuota", "Una cuota decimal de 1.91 (la habitual) pide acertar 52.4 % de las veces para no perder dinero a largo plazo. Esa es la «probabilidad implícita»; ya incluye la comisión de la casa."),
     "ventaja": ("Ventaja (en puntos)", "Probabilidad del modelo menos la que exige la cuota, en puntos porcentuales. Si es negativa, la cuota paga menos de lo que vale según el modelo. Solo se marca «posible valor» desde el umbral (por defecto +2 pts)."),
+    "mejorprop": ("Mejor prop del modelo", "Entre los jugadores de este partido, el prop donde el contexto (rival, marcador esperado, clima) más mueve la proyección frente a su línea «normal», solo en mercados y lados donde el modelo acertó en el historial. No es una apuesta con ventaja confirmada: no conozco la línea de tu casa. Compárala con la línea que ves aquí. Si ningún jugador cumple, se muestra solo el que tiene más probabilidad de anotar touchdown."),
     "cuota": ("Cuota justa", "La cuota sin comisión que corresponde a una probabilidad. Si tu casa paga más que la cuota justa, hay valor según el modelo."),
     "clv": ("CLV", "Si la línea se movió a favor del lado que eligió el modelo entre su predicción y el cierre. Positivo = el mercado terminó dándole la razón."),
     "logloss": ("Log-loss", "Mide qué tan buenas son las probabilidades (menos es mejor; 0.693 = lanzar una moneda). Frente al mercado importa que sea menor."),
@@ -225,6 +226,26 @@ def _badges_pie(bs, n: int = 2) -> str:
     return s
 
 
+def _prop_html(m: dict | None, grande: bool = False) -> str:
+    """Mejor prop del partido (viene de mejor_prop.por_juego; aqui solo se presenta)."""
+    if not m:
+        return ""
+    k = f'<span class="mp-t">Mejor prop del modelo{tip("mejorprop")}</span>'
+    if m["tipo"] == "prop":
+        num = (lambda v: f"{v:.0f}" if v >= 20 else f"{v:.1f}")
+        cuerpo = (f'<span class="mp-n"><b>{_esc(m["name"])}</b> ({_esc(m["team"])})</span>'
+                  f'<span class="mp-m">{_esc(m["label"])}: <b>{_esc(m["lado"])} {m["line"]:g}</b> · el modelo proyecta {num(m["mu"])}</span>'
+                  f'<span class="mp-e">En el historial, este lado se cumplió {m["evid_p"] * 100:.0f}% de las veces ({m["evid_n"]:,} casos)</span>')
+        extra = (f'<span class="mp-r">Por qué: {_esc(m["razon"])}.</span>' if grande and m.get("razon") else "")
+    else:
+        cuerpo = (f'<span class="mp-n"><b>{_esc(m["name"])}</b> ({_esc(m["team"])})</span>'
+                  f'<span class="mp-m">Touchdown más probable del partido: <b>{m["p"] * 100:.0f}%</b></span>'
+                  f'<span class="mp-e">Solo informativo: ningún jugador de este partido tiene un prop con respaldo histórico esta semana</span>')
+        extra = ""
+    nota = ('<span class="mp-r">No es una apuesta con ventaja confirmada: no conozco la línea de tu casa. Compárala con la «línea normal» de la pestaña Props y TD.</span>' if grande else "")
+    return f'<div class="mprop{" big" if grande else ""}">{k}{cuerpo}{extra}{nota}</div>'
+
+
 def _card_partido(d: dict, nm, c: dict) -> str:
     x, g = d["x"], d["pt"]
     h, a = d["home"], d["away"]
@@ -261,7 +282,7 @@ def _card_partido(d: dict, nm, c: dict) -> str:
             f'<div class="gc-top"><span class="when gr-when">{_esc(_cuando(d["ko"]))}</span>{ver}</div>'
             f'<div class="gc-mid"><div class="teams"><span>{_esc(a)}</span><span class="at">@</span><span>{_esc(h)}</span></div>'
             f'<div class="full gr-main">{_esc(nm(a))} @ {_esc(nm(h))}</div>{sc}'
-            f'<div class="gc-nums">{"".join(nums)}</div></div>{barra_h}'
+            f'<div class="gc-nums">{"".join(nums)}</div></div>{barra_h}{_prop_html((c.get("mejor_prop") or {}).get(d["id"]))}'
             f'<div class="gc-foot"><span class="gc-alerts gr-bd">{_badges_pie(d["bd"])}</span>'
             f'<button type="button" class="more gr-go" data-go="{_esc(d["id"])}">Ver partido →</button></div></article>')
 
@@ -366,7 +387,7 @@ def _una_frase(d: dict, c: dict) -> str:
     return s
 
 
-def _eleccion_ml(x, me: float) -> str:
+def _eleccion_ml(x, me: float, mp: dict | None = None) -> str:
     """Elección del modelo en el ganador (moneyline), la tenga o no ventaja: el equipo que el modelo ve más probable.
     Solo muestra lo que ya calcula predict (p_gana_local, cuota, ventaja); no cambia ningún cálculo ni el veredicto."""
     try:
@@ -396,7 +417,7 @@ def _eleccion_ml(x, me: float) -> str:
             f'{barra(p * 100, pm * 100 if pm is not None else None, eq, x.away_team if home else x.home_team, "La cuota exige")}'
             f'<div class="facts mini3"><div class="fact"><small>Modelo{tip("modelo")}</small><b>{p * 100:.0f}%</b></div>{mk}'
             f'<div class="fact"><small>Cuota</small><b>{cuota}</b></div></div>'
-            f'<p class="explain">{nota}</p></section>')
+            f'<p class="explain">{nota}</p>{_prop_html(mp, True)}</section>')
 
 
 def _veredicto_html(d: dict, c: dict) -> str:
@@ -407,7 +428,7 @@ def _veredicto_html(d: dict, c: dict) -> str:
     me, hv = c["me"], c.get("hv")
     ms = _mercados(x)
     val = [m for m in ms if m["edge"] >= me]
-    out = [_eleccion_ml(x, me)]
+    out = [_eleccion_ml(x, me, (c.get("mejor_prop") or {}).get(d["id"]))]
     if val:
         for m in val:
             cl, tx, lin = _veredicto_chip(m["k"], hv)
