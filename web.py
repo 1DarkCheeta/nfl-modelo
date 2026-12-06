@@ -140,7 +140,7 @@ TIPS = {
     "modelo": ("Modelo", "Probabilidad que el modelo B (el de decisión) da a que ocurra esto. Parte de la línea del mercado y la ajusta un poco con ratings y descanso."),
     "implicita": ("Probabilidad que exige la cuota", "Una cuota decimal de 1.91 (la habitual) pide acertar 52.4 % de las veces para no perder dinero a largo plazo. Esa es la «probabilidad implícita»; ya incluye la comisión de la casa."),
     "ventaja": ("Ventaja (en puntos)", "Probabilidad del modelo menos la que exige la cuota, en puntos porcentuales. Si es negativa, la cuota paga menos de lo que vale según el modelo. Solo se marca «posible valor» desde el umbral (por defecto +2 pts)."),
-    "mejorprop": ("Mejor prop del modelo", "Entre los jugadores de este partido, el prop donde el contexto (rival, marcador esperado, clima) más mueve la proyección frente a su línea «normal», solo en mercados y lados donde el modelo acertó en el historial. No es una apuesta con ventaja confirmada: no conozco la línea de tu casa. Compárala con la línea que ves aquí. Si ningún jugador cumple, se muestra solo el que tiene más probabilidad de anotar touchdown. Si ese prop no existe en tu app, el botón «No está, dame otra» te muestra la siguiente opción del modelo (todas siguen las mismas reglas); «Está en mi app» deja marcada la que confirmaste. Si instalaste la extensión de Chrome para Playdoit, debajo aparece si ese prop está en Playdoit y con qué línea y cuota."),
+    "mejorprop": ("Mejor prop del modelo", "Entre los jugadores de este partido, el prop donde el contexto (rival, marcador esperado, clima) más mueve la proyección frente a su línea «normal», solo en mercados y lados donde el modelo acertó en el historial. Se valida contra la línea real de Kalshi cuando existe (la misma «línea automática» de la pestaña Jugadores y Props): si el modelo ve posible valor contra esa línea, esa opción va primero; si no hay línea de Kalshi, se avisa que la «línea normal» puede no ser la real. No es una apuesta con ventaja confirmada: la línea de tu casa puede ser distinta. Si ningún jugador cumple, se muestra solo el que tiene más probabilidad de anotar touchdown. Si ese prop no existe en tu app, el botón «No está, dame otra» te muestra la siguiente opción del modelo (todas siguen las mismas reglas); «Está en mi app» deja marcada la que confirmaste. Si instalaste la extensión de Chrome para Playdoit, debajo aparece si ese prop está en Playdoit y con qué línea y cuota."),
     "cuota": ("Cuota justa", "La cuota sin comisión que corresponde a una probabilidad. Si tu casa paga más que la cuota justa, hay valor según el modelo."),
     "clv": ("CLV", "Si la línea se movió a favor del lado que eligió el modelo entre su predicción y el cierre. Positivo = el mercado terminó dándole la razón."),
     "logloss": ("Log-loss", "Mide qué tan buenas son las probabilidades (menos es mejor; 0.693 = lanzar una moneda). Frente al mercado importa que sea menor."),
@@ -230,9 +230,17 @@ def _prop_cuerpo(m: dict, grande: bool) -> str:
     """Texto de una opcion (prop del modelo o touchdown informativo)."""
     if m["tipo"] == "prop":
         num = (lambda v: f"{v:.0f}" if v >= 20 else f"{v:.1f}")
+        r = m.get("real")
         cuerpo = (f'<span class="mp-n"><b>{_esc(m["name"])}</b> ({_esc(m["team"])})</span>'
-                  f'<span class="mp-m">{_esc(m["label"])}: <b>{_esc(m["lado"])} {m["line"]:g}</b> · el modelo proyecta {num(m["mu"])}</span>'
-                  f'<span class="mp-e">En el historial, este lado se cumplió {m["evid_p"] * 100:.0f}% de las veces ({m["evid_n"]:,} casos)</span>')
+                  f'<span class="mp-m">{_esc(m["label"])}: <b>{_esc(m["lado"])} {m["line"]:g}</b>{" (línea de Kalshi)" if r else ""} · el modelo proyecta {num(m["mu"])}</span>')
+        if r:   # hay linea real: la ventaja se calcula contra ella (misma cuenta de la pestaña Jugadores y Props)
+            e = r["edge"] * 100
+            cuerpo += (f'<span class="mp-e">Frente a Kalshi: <b>{"posible valor" if r["pv"] else "sin ventaja"}</b> ({e:+.1f} pts)</span>')
+            if r["lejos"]:
+                cuerpo += f'<span class="mp-e">La «línea normal» del modelo era {r["normal"]:g}: no coincidía con la real, por eso se usa la de Kalshi.</span>'
+        else:
+            cuerpo += (f'<span class="mp-e">En el historial, este lado se cumplió {m["evid_p"] * 100:.0f}% de las veces ({m["evid_n"]:,} casos)</span>'
+                       f'<span class="mp-e">Sin línea de Kalshi para comparar: la «línea normal» puede no ser la real, usa la de tu casa.</span>')
         return cuerpo + (f'<span class="mp-r">Por qué: {_esc(m["razon"])}.</span>' if grande and m.get("razon") else "")
     return (f'<span class="mp-n"><b>{_esc(m["name"])}</b> ({_esc(m["team"])})</span>'
             f'<span class="mp-m">Touchdown más probable del partido: <b>{m["p"] * 100:.0f}%</b></span>'
@@ -245,7 +253,7 @@ def _prop_html(m: dict | None, grande: bool = False) -> str:
     if not m:
         return ""
     k = f'<span class="mp-t">Mejor prop del modelo{tip("mejorprop")}</span>'
-    nota = ('<span class="mp-r">No es una apuesta con ventaja confirmada: la línea de tu casa puede ser distinta. Compárala con la «línea normal» de la pestaña Props y TD.</span>' if grande else "")
+    nota = ('<span class="mp-r">Con línea de Kalshi, la ventaja ya está calculada contra esa línea real; sin ella, la «línea normal» puede no coincidir con la de tu casa. La línea de tu casa puede ser distinta: compárala antes de apostar.</span>' if grande else "")
     ops = list(m.get("cands") or ([m] if m["tipo"] == "prop" else []))
     if not ops:   # partido sin ningun prop con respaldo: solo el touchdown informativo
         return f'<div class="mprop{" big" if grande else ""}">{k}{_prop_cuerpo(m, grande)}</div>'
@@ -257,7 +265,7 @@ def _prop_html(m: dict | None, grande: bool = False) -> str:
         pdh = ""
         if o["tipo"] == "prop" and o.get("market"):   # la extension de Playdoit (si esta instalada) rellena este renglon en el navegador; sin extension queda oculto
             pd_ = (f' data-pd-mkt="{_esc(o["market"])}" data-pd-name="{_esc(o["name"])}" data-pd-lado="{_esc(o["lado"])}" data-pd-line="{o["line"]:g}"'
-                   f' data-pd-mu="{o["mu"]:.2f}" data-pd-evid="{o["evid_p"] * 100:.0f}%, {o["evid_n"]:,} casos"')
+                   f' data-pd-mu="{o["mu"]:.2f}"' + (' data-pd-real="1"' if o.get("real") else f' data-pd-evid="{o["evid_p"] * 100:.0f}%, {o["evid_n"]:,} casos"'))
             pdh = '<div class="mp-pd" hidden></div>'
         bloques.append(f'<div class="pp-c" data-i="{i}"{"" if i == 0 else " hidden"}{pd_}>{_prop_cuerpo(o, grande)}{pdh}</div>')
     barra_ = (f'<div class="pp-bar"><span class="pp-n" role="status" aria-live="polite"></span>'

@@ -46,7 +46,7 @@ function texto(el,D){var mkt=el.dataset.pdMkt,nom=el.dataset.pdName,lado=el.data
  if(Math.abs(it.line-ln)<0.01)return tit+cab+'<span>Es la misma línea que usó el modelo.</span>';
  var mismo=over?mu>it.line:mu<it.line;
  return tit+cab+'<span>La línea de Playdoit es distinta (el modelo usó '+num(ln)+' y proyecta '+num(mu)+'): '+(mismo?'la proyección sigue del mismo lado de esa línea.':'la proyección ya no queda de ese lado de la línea, no la tomes como la recomendación del modelo.')+'</span>'
-  +'<span>La cifra del historial ('+esc(el.dataset.pdEvid||'')+') se midió con la línea normal del jugador, no con la de Playdoit.</span>';}
+  +(el.dataset.pdEvid?'<span>La cifra del historial ('+esc(el.dataset.pdEvid)+') se midió con la línea normal del jugador, no con la de Playdoit.</span>':'');}
 function aplicar(){if(!D)return;[].slice.call(document.querySelectorAll('.pp-c[data-pd-mkt]')).forEach(function(el){var h=el.querySelector('.mp-pd');if(!h)return;
  var t=texto(el,D);if(h.getAttribute('data-k')!==t){h.setAttribute('data-k',t);h.innerHTML=t;}h.hidden=false;});}
 /* ---------- boton «No está, dame otra»: recorre las opciones del modelo en orden y vuelve a la primera; el estado se guarda por partido ---------- */

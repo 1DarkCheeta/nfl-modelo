@@ -505,7 +505,7 @@ def construir(r: dict, ruta: Path | None = None, extras: dict | None = None) -> 
                    'y la calculadora te dice la probabilidad y si hay ventaja.</p>' + RE.top_html(extras["top"], extras.get("auto")))
         try:                               # mejor prop de cada partido (se elige entre las proyecciones ya calculadas; ver mejor_prop.py)
             import mejor_prop as MP
-            mejor_prop = MP.por_juego(extras["P"], extras["ev"])
+            mejor_prop = MP.por_juego(extras["P"], extras["ev"], extras.get("V"), extras.get("auto"))
         except Exception as ex:
             print(f"  [aviso] no pude elegir el mejor prop de cada partido ({ex})")
         sec_cal = RE.calidad_html(extras["ev"], extras.get("cov"))
