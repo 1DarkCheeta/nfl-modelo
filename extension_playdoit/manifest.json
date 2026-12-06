@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "NFL Modelo · líneas de Playdoit",
+  "version": "1.0.0",
+  "description": "Guarda en tu navegador las líneas de props de jugador que Playdoit ya te muestra y se las pasa a la página de tu modelo para compararlas con el «Mejor prop». No hace consultas por su cuenta.",
+  "permissions": ["storage"],
+  "action": {"default_title": "NFL Modelo · Playdoit", "default_popup": "popup.html"},
+  "content_scripts": [
+    {
+      "matches": ["*://*.playdoit.mx/*", "*://*.biahosted.com/*"],
+      "js": ["captura_main.js"],
+      "run_at": "document_start",
+      "all_frames": true,
+      "world": "MAIN"
+    },
+    {
+      "matches": ["*://*.playdoit.mx/*", "*://*.biahosted.com/*"],
+      "js": ["parser.js", "captura_puente.js"],
+      "run_at": "document_start",
+      "all_frames": true
+    },
+    {
+      "matches": ["https://1darkcheeta.github.io/nfl-modelo/*"],
+      "js": ["modelo_puente.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
